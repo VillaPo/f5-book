@@ -1,0 +1,7 @@
+__pycache__/
+output/
+.env
+.venv/
+input/
+references/
+F5-TTS/
