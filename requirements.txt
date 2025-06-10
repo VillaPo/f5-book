@@ -4,3 +4,4 @@ f5-tts
 ruaccent
 onnxruntime-gpu
 tqdm
+pydub

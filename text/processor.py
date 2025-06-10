@@ -174,6 +174,19 @@ class TextProcessor:
         # --- END DEBUG ---
 
         return processed_segments
+    
+    def process_text(self, input_text: str, max_length: int = 140) -> list[str]:
+        """
+        Обрабатывает текст: нормализует, разбивает на сегменты и расставляет ударения.
+
+        Args:
+            input_text (str): Входной текст.
+            max_length (int): Максимальная длина сегмента для разбиения.
+        Returns:
+            list[str]: Список обработанных сегментов текста с расставленными ударениями.
+        """
+        normalized_line = normalize_russian(input_text, numbers=True)
+        return self.split_segments(normalized_line, max_length)
 
 
     def process_file(self, input_file_path: str, max_length: int = 140) -> list[str]:
@@ -193,6 +206,4 @@ class TextProcessor:
             print(f"Error reading or processing input file {input_file_path}")
             return []
        
-        normalized_line = normalize_russian(full_text, numbers=True)
-           
-        return self.split_segments(normalized_line, max_length) 
+        return self.process_text(full_text, max_length)
