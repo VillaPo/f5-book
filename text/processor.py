@@ -1,11 +1,11 @@
 import os
 import re
-from utils import russian
+from text.russian import normalize_all as normalize_russian
 from ruaccent import RUAccent
 from tqdm import tqdm
 
 class TextProcessor:
-    def __init__(self, log_dir: str = "logs"):
+    def __init__(self, log_dir: str = "/home/alexpo/tts_ru/f5-book/logs"):
         """
         Инициализирует TextProcessor с Accentizer.
         """
@@ -193,6 +193,6 @@ class TextProcessor:
             print(f"Error reading or processing input file {input_file_path}")
             return []
        
-        normalized_line = russian.normalize_russian(full_text, numbers=True)
+        normalized_line = normalize_russian(full_text, numbers=True)
            
         return self.split_segments(normalized_line, max_length) 
