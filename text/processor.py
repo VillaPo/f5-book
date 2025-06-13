@@ -46,15 +46,15 @@ class TextProcessor:
                     "Швамбранией": "Швамбр+анией"
         }
 
-        model_size = "turbo3.1"
-        workdir='/home/alexpo/tts_ru/f5-book/checkpoints/ruaccent'
+        model_size = "big_poetry" # or "turbo3.1"
+        work_dir='/home/alexpo/tts_ru/f5-book/checkpoints/ruaccent'
 
         self.accentizer = RUAccent()
         self.accentizer.load(omograph_model_size=model_size, 
                              use_dictionary=True, 
                              custom_dict=my_dict,
                              tiny_mode=False, 
-                             workdir=workdir, 
+                             workdir=work_dir, 
                              device='cuda' # !set to 'cuda' if you have onnxruntime-gpu and cudnn installed, default is 'cpu'!
         )
         
@@ -158,7 +158,8 @@ class TextProcessor:
         print("Applying accentizer...")
         for segment in tqdm(split_segments, desc="Processing segments"):
             processed_segment = self.accentizer.process_all(segment)
-            processed_segments.append(processed_segment)
+            # Maybe F5 TTS expects whitespace after the last non-space char in a chunk, so should we join them with a space?
+            processed_segments.append(f"{processed_segment} ")
                 
         # --- DEBUG: ---
         debug_file_path = os.path.join(self.log_dir, "debug_processed_segments.txt")
@@ -175,7 +176,7 @@ class TextProcessor:
 
         return processed_segments
     
-    def process_text(self, input_text: str, max_length: int = 140) -> list[str]:
+    def process_text(self, input_text: str, max_length: int = 150) -> list[str]:
         """
         Обрабатывает текст: нормализует, разбивает на сегменты и расставляет ударения.
 
@@ -185,7 +186,7 @@ class TextProcessor:
         Returns:
             list[str]: Список обработанных сегментов текста с расставленными ударениями.
         """
-        normalized_line = normalize_russian(input_text, numbers=True)
+        normalized_line = normalize_russian(input_text, numbers=True, dates=True, currency=True)
         return self.split_segments(normalized_line, max_length)
 
 

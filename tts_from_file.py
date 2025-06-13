@@ -4,7 +4,7 @@ import soundfile as sf
 from pydub import AudioSegment
 import numpy as np
 
-from utils.model_inference import infer_from_text
+from utils.model_inference import TTSInference
 
 def main():
     """
@@ -69,6 +69,13 @@ def main():
     parser.set_defaults(randomize_seed=False) # Default behavior
 
     parser.add_argument(
+        "--max_segment_len",
+        type=int,
+        default=150,
+        help="Maximum length for text segments before accentuation. Default is 150."
+    )
+
+    parser.add_argument(
         "--seed",
         type=int,
         default=42,
@@ -80,7 +87,6 @@ def main():
         default=1.0,
         help="Speed factor for the generated audio. Default is 1.0."
     )
-
 
     args = parser.parse_args()
 
@@ -131,6 +137,17 @@ def main():
         print(f"Error: Reference audio file not found at {reference_audio_path}")
         return
     
+    # Initialize the TTS inference engine
+    try:
+        print("Initializing TTSInference engine...")
+        tts_engine = TTSInference()
+        print("TTSInference engine initialized successfully.")
+    except Exception as e:
+        print(f"Fatal Error: Could not initialize TTSInference engine: {e}")
+        import traceback
+        traceback.print_exc()
+        return
+    
     print(f"Synthesizing speech for text from '{input_file_path}'...")
     print(f"Using reference audio: '{reference_audio_path}'")
     print(f"Using reference text from: '{reference_text_path}'")
@@ -139,16 +156,15 @@ def main():
     # Call the inference function from utils.model_inference
     try:
         print("Starting speech synthesis...")
-        # infer_from_text returns: ((final_sample_rate, final_wave), None, ref_text, used_seed)
-        audio_data_tuple, _, _, used_seed_value = infer_from_text(
-            ref_audio_input=reference_audio_path,
+        audio_data_tuple, _, used_seed_value = tts_engine.infer_from_text(
+            ref_audio_input_path=reference_audio_path,
             ref_text_input=reference_text_content,
             gen_text_input=text_to_synthesize,
             remove_silence=args.remove_silence,
             randomize_seed=args.randomize_seed,
             seed_input=args.seed,
             speed=args.speed,
-            show_info=print # You can pass a custom logging function here if needed
+            show_info=print
         )
 
         sample_rate, waveform_data = audio_data_tuple
@@ -172,6 +188,9 @@ def main():
 
     except Exception as e:
         print(f"Error during speech synthesis: {e}")
+        import traceback
+        traceback.print_exc()
+        return
 
 if __name__ == "__main__":
     main()
