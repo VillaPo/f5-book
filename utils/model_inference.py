@@ -114,9 +114,9 @@ class TTSInference:
         randomize_seed: bool,
         seed_input: int,
         speed: float = 1.0,
-        cross_fade_duration: float = 0.15,
+        cross_fade_duration: float = 0.0, # was 0.15
         nfe_step: int = 32,
-        max_segment_len: int = 150,
+        max_segment_len: int = 155,
         show_info: callable = print
     ):
         """
