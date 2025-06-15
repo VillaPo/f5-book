@@ -46,7 +46,7 @@ class TextProcessor:
                     "Швамбранией": "Швамбр+анией"
         }
 
-        model_size = "big_poetry" # or "turbo3.1"
+        model_size = "turbo3.1" # or "big_poetry" or "turbo3.1"
         work_dir='/home/alexpo/tts_ru/f5-book/checkpoints/ruaccent'
 
         self.accentizer = RUAccent()
@@ -158,7 +158,7 @@ class TextProcessor:
         print("Applying accentizer...")
         for segment in tqdm(split_segments, desc="Processing segments"):
             processed_segment = self.accentizer.process_all(segment)
-            # Maybe F5 TTS expects whitespace after the last non-space char in a chunk, so should we join them with a space?
+            #F5 TTS expects whitespace after the last punctuation char in a chunk
             processed_segments.append(f"{processed_segment} ")
                 
         # --- DEBUG: ---

@@ -5,3 +5,7 @@ ruaccent
 onnxruntime-gpu
 tqdm
 pydub
+soundfile
+numpy
+Flask
+pandas

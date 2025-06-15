@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Синтез речи - F5-TTS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .container { max-width: 800px; }
+        .card { margin-top: 2rem; }
+        .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd;}
+        #loader { display: none; } /* Скрываем спиннер по умолчанию */
+        #result-card { display: none; } /* Скрываем карточку результата по умолчанию */
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="text-center mt-4">
+            <h1>Синтез речи на основе F5-TTS</h1>
+            <p class="lead">Создавайте аудио из текста, используя референсный голос.</p>
+        </div>
+
+        <div class="card p-4">
+            <!-- Добавляем ID форме, чтобы ее перехватить -->
+            <form id="tts-form">
+
+                <!-- Input Method Tabs -->
+                <ul class="nav nav-tabs" id="inputTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="text-input-tab" data-bs-toggle="tab" data-bs-target="#text-input-pane" type="button" role="tab">Ввести текст</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="file-upload-tab" data-bs-toggle="tab" data-bs-target="#file-upload-pane" type="button" role="tab">Загрузить файл (.txt)</button>
+                    </li>
+                </ul>
+
+                <div class="tab-content pt-3">
+                    <div class="tab-pane fade show active" id="text-input-pane" role="tabpanel">
+                        <div class="mb-3">
+                            <label for="text_to_synthesize" class="form-label">Текст для синтеза</label>
+                            <!-- Используем сохраненное значение -->
+                            <textarea class="form-control" id="text_to_synthesize" name="text_to_synthesize" rows="8">{{ saved_form.text_to_synthesize }}</textarea>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="file-upload-pane" role="tabpanel">
+                         <div class="mb-3">
+                            <label for="file_input" class="form-label">Выберите текстовый файл (.txt)</label>
+                            <input class="form-control" type="file" id="file_input" name="file_input" accept=".txt">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Voice Selection -->
+                <div class="mb-3">
+                    <label for="reference_name" class="form-label">Референсный голос</label>
+                    <select class="form-select" id="reference_name" name="reference_name" required>
+                        {% for voice in voices %}
+                            <!-- Выбираем сохраненный голос -->
+                            <option value="{{ voice.filename_base }}" {% if saved_form.reference_name == voice.filename_base %}selected{% endif %}>{{ voice.voice_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <!-- Advanced Options -->
+                <div class="accordion" id="advancedOptions">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOptions">
+                                Дополнительные настройки
+                            </button>
+                        </h2>
+                        <div id="collapseOptions" class="accordion-collapse collapse" data-bs-parent="#advancedOptions">
+                            <div class="accordion-body">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="output_name" class="form-label">Имя выходного файла (необязательно)</label>
+                                        <input type="text" class="form-control" id="output_name" name="output_name" placeholder="Оставьте пустым для авто-имени" value="{{ saved_form.output_name }}">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="bitrate" class="form-label">Битрейт MP3</label>
+                                        <select class="form-select" id="bitrate" name="bitrate">
+                                            <option value="128" {% if saved_form.bitrate == 128 %}selected{% endif %}>128 kbps</option>
+                                            <option value="192" {% if saved_form.bitrate == 192 %}selected{% endif %}>192 kbps</option>
+                                            <option value="256" {% if saved_form.bitrate == 256 %}selected{% endif %}>256 kbps</option>
+                                            <option value="320" {% if saved_form.bitrate == 320 %}selected{% endif %}>320 kbps</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="speed" class="form-label">Скорость: <span id="speed-value">{{ saved_form.speed }}</span>x</label>
+                                    <input type="range" class="form-range" id="speed" name="speed" min="0.5" max="2.0" step="0.1" value="{{ saved_form.speed }}" oninput="document.getElementById('speed-value').innerText = this.value">
+                                </div>
+                                <div class="mb-3">
+                                    <label for="cross_fade_duration" class="form-label">Длительность кросс-фейда (сек): <span id="cross-fade-value">{{ saved_form.cross_fade_duration }}</span></label>
+                                    <input type="range" class="form-range" id="cross_fade_duration" name="cross_fade_duration" min="0.0" max="0.5" step="0.01" value="{{ saved_form.cross_fade_duration }}" oninput="document.getElementById('cross-fade-value').innerText = this.value">
+                                </div>
+                                <div class="row">
+                                     <div class="col-md-6 mb-3">
+                                        <label for="seed" class="form-label">Seed</label>
+                                        <input type="number" class="form-control" id="seed" name="seed" value="{{ saved_form.seed }}">
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="randomize_seed" name="randomize_seed" {% if saved_form.randomize_seed %}checked{% endif %}>
+                                    <label class="form-check-label" for="randomize_seed">Случайный seed</label>
+                                </div>
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="remove_silence" name="remove_silence" {% if saved_form.remove_silence %}checked{% endif %}>
+                                    <label class="form-check-label" for="remove_silence">Удалить тишину</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="d-grid gap-2 mt-4">
+                    <button type="submit" id="submit-button" class="btn btn-primary btn-lg">
+                        <span id="button-text">Синтезировать</span>
+                        <!-- Спиннер, который будет показываться во время загрузки -->
+                        <span class="spinner-border spinner-border-sm" id="loader" role="status" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Контейнер для сообщений (успех/ошибка) -->
+        <div id="message-container" class="mt-4"></div>
+
+        <!-- Карточка с результатом -->
+        <div class="card mt-4" id="result-card">
+            <div class="card-header">
+                Результат синтеза
+            </div>
+            <div class="card-body text-center">
+                <p>Аудиофайл успешно сгенерирован!</p>
+                <audio controls class="w-100" id="audio-player">
+                    <source id="audio-source" src="" type="audio/mpeg">
+                    Ваш браузер не поддерживает аудио элемент.
+                </audio>
+                <a id="download-link" href="" class="btn btn-success mt-3" download>Скачать MP3</a>
+            </div>
+        </div>
+
+        <footer class="text-center text-muted py-4">
+            <p>© 2025 VirtualTimes</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Наш JavaScript для асинхронной отправки -->
+    <script>
+        document.getElementById('tts-form').addEventListener('submit', async function(event) {
+            event.preventDefault(); // Предотвращаем стандартную отправку формы
+
+            const form = event.target;
+            const submitButton = document.getElementById('submit-button');
+            const buttonText = document.getElementById('button-text');
+            const loader = document.getElementById('loader');
+            const messageContainer = document.getElementById('message-container');
+            const resultCard = document.getElementById('result-card');
+
+            // 1. Подготовка UI к запросу
+            submitButton.disabled = true;
+            buttonText.textContent = 'Обработка...';
+            loader.style.display = 'inline-block';
+            messageContainer.innerHTML = ''; // Очищаем старые сообщения
+            resultCard.style.display = 'none'; // Скрываем старый результат
+
+            try {
+                // 2. Сбор данных и отправка запроса
+                const formData = new FormData(form);
+                const response = await fetch("{{ url_for('synthesize') }}", {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const result = await response.json();
+
+                // 3. Обработка ответа
+                if (result.success) {
+                    // Успех
+                    showMessage(result.message, 'success');
+                    
+                    const audioPlayer = document.getElementById('audio-player');
+                    const audioSource = document.getElementById('audio-source');
+                    const downloadLink = document.getElementById('download-link');
+                    
+                    audioSource.src = result.audio_url;
+                    downloadLink.href = result.audio_url;
+                    
+                    audioPlayer.load(); // Перезагружаем плеер с новым источником
+                    resultCard.style.display = 'block'; // Показываем карточку с результатом
+                } else {
+                    // Ошибка
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                // Сетевая или другая непредвиденная ошибка
+                showMessage('Произошла сетевая ошибка. Пожалуйста, попробуйте снова.', 'danger');
+                console.error('Fetch error:', error);
+            } finally {
+                // 4. Восстановление UI после запроса
+                submitButton.disabled = false;
+                buttonText.textContent = 'Синтезировать';
+                loader.style.display = 'none';
+            }
+        });
+
+        function showMessage(message, type = 'info') {
+            const messageContainer = document.getElementById('message-container');
+            const alert = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+            messageContainer.innerHTML = alert;
+        }
+    </script>
+</body>
+</html>

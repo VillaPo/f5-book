@@ -8,3 +8,5 @@ F5-TTS/
 speakers/
 logs/
 checkpoints/
+static/audio_output/
+references.csv
