@@ -8,7 +8,7 @@ import re
 cyrrilization_mapping_extended = {
     'a': 'а', 'b': 'б', 'c': 'c', 'd': 'д', 'e': 'е',
     'f': 'ф', 'g': 'г', 'h': 'х', 'i': 'и', 'j': 'дж',
-    'k': 'к', 'l': 'л', 'm': 'м', 'n': 'н', 'o': 'о',
+    'k': 'к', 'l': 'л', 'm': 'м', 'н': 'н', 'o': 'о',
     'p': 'п', 'q': 'к', 'r': 'р', 's': 'с', 't': 'т',
     'u': 'ю', 'v': 'в', 'w': 'в', 'x': 'кс', 'y': 'и',
     'z': 'з',
@@ -159,7 +159,7 @@ def number_to_words(n):
     if thousands:
         # Special case for 'one' and 'two' in thousands
         if thousands % 10 == 1 and thousands % 100 != 11:
-            words.append('одна')
+            pass  # Do not add "одна" for one thousand in spoken form
         elif thousands % 10 == 2 and thousands % 100 != 12:
             words.append('две')
         else:
@@ -334,6 +334,57 @@ def currency_normalization(text):
     # Run the detection and conversion on the input text
     return detect_currency(text)
 
+# TODO: All this stuff about dates is a bit messy.
+def number_to_words_ordinal_for_year(n, case='nominative'):
+    """
+    Converts a year number into its ordinal word form in Russian.
+    Example: 1988 -> "тысяча девятьсот восемьдесят восьмой"
+    Supports nominative and prepositional cases for phrases like "в 2021-м году".
+    """
+    if not isinstance(n, int) or n <= 0:
+        return ''
+
+    cardinal_words = number_to_words(n).split()
+    if not cardinal_words:
+        return ''
+
+    # Fix for "две тысячи" -> "двухтысячный" for year 2000
+    if n == 2000:
+        return 'двухтысячный' if case == 'nominative' else 'двухтысячном'
+    
+    last_word = cardinal_words[-1]
+    
+    ordinal_endings = {
+        'один': ('первый', 'первом'), 'два': ('второй', 'втором'), 'три': ('третий', 'третьем'),
+        'четыре': ('четвёртый', 'четвёртом'), 'пять': ('пятый', 'пятом'), 'шесть': ('шестой', 'шестом'),
+        'семь': ('седьмой', 'седьмом'), 'восемь': ('восьмой', 'восьмом'), 'девять': ('девятом'),
+        'десять': ('десятый', 'десятом'), 'одиннадцать': ('одиннадцатый', 'одиннадцатом'),
+        'двенадцать': ('двенадцатый', 'двенадцатом'), 'тринадцать': ('тринадцатый', 'тринадцатом'),
+        'четырнадцать': ('четырнадцатый', 'четырнадцатом'), 'пятнадцать': ('пятнадцатый', 'пятнадцатом'),
+        'шестнадцать': ('шестнадцатый', 'шестнадцатом'), 'семнадцать': ('семнадцатый', 'семнадцатом'),
+        'восемнадцать': ('восемнадцатый', 'восемнадцатом'), 'девятнадцать': ('девятнадцатый', 'девятнадцатом'),
+        'двадцать': ('двадцатый', 'двадцатом'), 'тридцать': ('тридцатый', 'тридцатом'),
+        'сорок': ('сороковой', 'сороковом'), 'пятьдесят': ('пятидесятый', 'пятидесятом'),
+        'шестьдесят': ('шестидесятый', 'шестидесятом'), 'семьдесят': ('семидесятый', 'семидесятом'),
+        'восемьдесят': ('восьмидесятый', 'восьмидесятом'), 'девяносто': ('девяностый', 'девяностом'),
+        'сто': ('сотый', 'сотом'), 'двести': ('двухсотый', 'двухсотом'),
+        'триста': ('трёхсотый', 'трёхсотом'), 'четыреста': ('четырёхсотый', 'четырёхсотом'),
+        'пятьсот': ('пятисотый', 'пятисотом'), 'шестьсот': ('шестисотый', 'шестисотом'),
+        'семьсот': ('семисотый', 'семисотом'), 'восемьсот': ('восьмисотый', 'восьмисотом'),
+        'девятьсот': ('девятисотый', 'девятисотом'), 'тысяча': ('тысячный', 'тысячном'),
+        'тысячи': ('тысячный', 'тысячном'), 'тысяч': ('тысячный', 'тысячном')
+    }
+    
+    case_idx = 1 if case == 'prepositional' else 0
+    
+    if last_word in ordinal_endings:
+        cardinal_words[-1] = ordinal_endings[last_word][case_idx]
+    
+    if len(cardinal_words) > 1 and cardinal_words[-2] == 'одна' and cardinal_words[-1].startswith('тысячн'):
+        cardinal_words.pop(-2)
+
+    return ' '.join(cardinal_words)
+
 # Updated function to normalize dates in a given text with month names and ordinal days
 def normalize_dates(text):
     # Month names in Russian in the genitive case
@@ -346,24 +397,48 @@ def normalize_dates(text):
 
     # Regular expression for matching dates in DD.MM.YYYY format
     date_pattern = re.compile(r'\b(\d{2})\.(\d{2})\.(\d{4})\b')
+    
+    # Regex for years
+    # 1. 1988 г. or 1988 год
+    year_pattern_1 = re.compile(r'\b(\d{4})\s*(г\.|год)\b', re.IGNORECASE)
+    # 2. в 2021-м
+    year_pattern_2 = re.compile(r'\bв\s+(\d{4})-м\b', re.IGNORECASE)
+    # 3. 1766-й
+    year_pattern_3 = re.compile(r'\b(\d{4})-й\b', re.IGNORECASE)
+
 
     # Function to normalize a single date
-    def normalize_date(match):
+    def normalize_date_ddmmyyyy(match):
         day, month, year = match.groups()
-        # Convert day to ordinal word and year to words
         day_word = number_to_words_ordinal(int(day))
         year_word = number_to_words(int(year))
-        # Use the month name from the mapping
         month_name = month_names.get(month, '')
-        # Construct the normalized date string in the format "7 января 2021 года"
         return f'{day_word} {month_name} {year_word} года'
     
+    def replacer_year_1(match):
+        year = int(match.group(1))
+        year_words = number_to_words_ordinal_for_year(year, 'nominative')
+        # Если после года было сокращение "г.", заменяем его на "год" TODO: fix this buggy logic
+        original_suffix = match.group(2)
+        if 'г' in original_suffix.lower():
+            return f'{year_words} год'
+        return f'{year_words} {original_suffix}'
+
+    def replacer_year_2(match):
+        year = int(match.group(1))
+        year_words = number_to_words_ordinal_for_year(year, 'prepositional')
+        return f'в {year_words}'
+
+    def replacer_year_3(match):
+        year = int(match.group(1))
+        year_words = number_to_words_ordinal_for_year(year, 'nominative')
+        return f'{year_words}'
+
     def number_to_words_ordinal(n):
         """
         Convert a number into its ordinal word components in Russian. This function is specific to days of the month,
         where ordinal numbers are required.
         """
-        # Russian ordinal numbers for days (1st to 31st) in the genitive case, which is used for dates
         ordinal_days = {
             1: 'первое', 2: 'второе', 3: 'третье', 4: 'четвёртое', 5: 'пятое',
             6: 'шестое', 7: 'седьмое', 8: 'восьмое', 9: 'девятое', 10: 'десятое',
@@ -374,9 +449,13 @@ def normalize_dates(text):
             29: 'двадцать девятое', 30: 'тридцатое', 31: 'тридцать первое'
         }
         return ordinal_days.get(n, '')
-
-    # Replace all found dates in the text with their normalized forms
-    normalized_text = date_pattern.sub(normalize_date, text)
+    
+    # Process years first, then full dates
+    normalized_text = text
+    normalized_text = year_pattern_1.sub(replacer_year_1, normalized_text)
+    normalized_text = year_pattern_2.sub(replacer_year_2, normalized_text)
+    normalized_text = year_pattern_3.sub(replacer_year_3, normalized_text)
+    normalized_text = date_pattern.sub(normalize_date_ddmmyyyy, normalized_text)
 
     return normalized_text
 
@@ -432,7 +511,7 @@ def replace_hyphenated_words(text):
     processed_text = pattern.sub(replacer, text)
     return processed_text
 
-def normalize_all(text, expand=False, dates=False, currency=False, phone_numbers=False, numbers=False, cyrrilize=False, no_hyphen=False):
+def normalize_all(text, expand=False, dates=True, currency=False, phone_numbers=False, numbers=True, cyrrilize=False, no_hyphen=False):
     """
     Normalize Russian text by cleaning, expanding abbreviations, normalizing dates, currency, phone numbers,
     and numbers. Optionally, convert text to Cyrillic script.

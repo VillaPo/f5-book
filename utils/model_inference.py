@@ -25,8 +25,8 @@ from text.processor import TextProcessor
 
 class TTSInference:
     DEFAULT_TTS_MODEL_CFG = [
-        "/home/alexpo/tts_ru/f5-book/F5-TTS/ckpts/F5TTS_v1_Base/model_240000_inference.safetensors",
-        "/home/alexpo/tts_ru/f5-book/F5-TTS/ckpts/F5TTS_v1_Base/vocab.txt",
+        "/home/alexpo/tts_ru/f5-book/F5-TTS/ckpts/F5TTS_v2/model_last_inference.safetensors",
+        "/home/alexpo/tts_ru/f5-book/F5-TTS/ckpts/F5TTS_v2/vocab.txt",
         json.dumps(dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)),
     ]
 
@@ -63,20 +63,24 @@ class TTSInference:
         cross_fade_duration: float,
         nfe_step: int,
         speed: float,
-        max_segment_len: int
+        max_segment_len: int,
+        preprocessed_batches: list[str] = None
     ):
         torch.manual_seed(seed)
         
         _processed_ref_audio, processed_ref_text = preprocess_ref_audio_text(ref_audio_orig_path, ref_text, show_info=print)
         audio, sr = torchaudio.load(_processed_ref_audio)
 
-        effective_max_len = int(max_segment_len * speed)
-        gen_text_batches_list = self.text_processor.process_text(gen_text_input, effective_max_len)
+        if preprocessed_batches:
+            gen_text_batches_list = preprocessed_batches
+        else:
+            effective_max_len = int(max_segment_len * speed)
+            gen_text_batches_list = self.text_processor.process_text(gen_text_input, effective_max_len)
 
         if not gen_text_batches_list:
             raise ValueError(f"Text processing of '{gen_text_input[:50]}...' resulted in no batches.")
 
-        print(f"Core inference: {len(gen_text_batches_list)} batches, seed {seed}, speed {speed}, max_len {max_segment_len}, effective_max_len {effective_max_len}")
+        print(f"Core inference: {len(gen_text_batches_list)} batches, seed {seed}, speed {speed}, max_len {max_segment_len}")
         final_wave, final_sample_rate, _ = next(
             infer_batch_process(
                 (audio, sr),
@@ -104,6 +108,67 @@ class TTSInference:
                     os.unlink(temp_path)
         
         return (final_sample_rate, final_wave), processed_ref_text
+
+    def infer_from_preprocessed_text(
+        self,
+        ref_audio_input_path: str,
+        ref_text_input: str,
+        preprocessed_text_path: str,
+        remove_silence: bool,
+        randomize_seed: bool,
+        seed_input: int,
+        speed: float = 1.0,
+        cross_fade_duration: float = 0.0,
+        nfe_step: int = 32,
+        show_info: callable = print
+    ):
+        if not os.path.exists(ref_audio_input_path):
+            show_info(f"Error: Reference audio file not found at {ref_audio_input_path}")
+            return None, ref_text_input, seed_input
+
+        if not os.path.exists(preprocessed_text_path):
+            show_info(f"Error: Preprocessed text file not found at {preprocessed_text_path}")
+            return None, ref_text_input, seed_input
+
+        if randomize_seed:
+            current_seed = np.random.randint(0, 2**31 - 1)
+        else:
+            current_seed = seed_input
+            if not (0 <= current_seed <= 2**31 - 1):
+                show_info(f"Warning: Provided seed {current_seed} is out of range [0, 2**31 - 1]. Using random seed instead.")
+                current_seed = np.random.randint(0, 2**31 - 1)
+
+        with open(preprocessed_text_path, 'r', encoding='utf-8') as f:
+            preprocessed_batches = [line.strip() for line in f if line.strip()]
+
+        if not preprocessed_batches:
+            show_info("Error: Preprocessed text file is empty or contains only whitespace.")
+            return None, ref_text_input, current_seed
+
+        show_info(f"Using seed: {current_seed}. Preparing to generate audio from preprocessed text...")
+
+        try:
+            audio_data_tuple, processed_ref_text = self._perform_inference_core(
+                ref_audio_orig_path=ref_audio_input_path,
+                ref_text=ref_text_input,
+                gen_text_input="",  # Not used, but required by the function signature
+                remove_silence=remove_silence,
+                seed=current_seed,
+                cross_fade_duration=cross_fade_duration,
+                nfe_step=nfe_step,
+                speed=speed,
+                max_segment_len=0, # Not used, but required by the function signature
+                preprocessed_batches=preprocessed_batches
+            )
+            return audio_data_tuple, processed_ref_text, current_seed
+        except ValueError as ve:
+            show_info(f"Error during core inference preparation: {ve}")
+            return None, ref_text_input, current_seed
+        except Exception as e:
+            show_info(f"Unexpected error during inference: {e}")
+            import traceback
+            traceback.print_exc()
+            return None, ref_text_input, current_seed
 
     def infer_from_text(
         self,

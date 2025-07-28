@@ -51,15 +51,15 @@ def index():
     """Отображает главную страницу, используя сохраненные в сессии данные."""
     # Получаем сохраненные данные формы из сессии или используем значения по умолчанию
     saved_form_data = {
-        'reference_name': session.get('reference_name', available_voices[2]['filename_base'] if available_voices else ''),
+        'reference_name': session.get('reference_name', available_voices[3]['filename_base'] if available_voices else ''),
         'text_to_synthesize': session.get('text_to_synthesize', ''),
         'output_name': session.get('output_name', ''),
         'bitrate': session.get('bitrate', 128),
         'speed': session.get('speed', 1.0),
         'seed': session.get('seed', 42),
         'cross_fade_duration': session.get('cross_fade_duration', 0.0),
-        'randomize_seed': session.get('randomize_seed', False),
-        'remove_silence': session.get('remove_silence', True) # Включим по умолчанию
+        'randomize_seed': session.get('randomize_seed', True),
+        'remove_silence': session.get('remove_silence', False)
     }
     return render_template('index.html', voices=available_voices, saved_form=saved_form_data)
 
@@ -134,6 +134,7 @@ def synthesize():
             seed_input=seed,
             speed=speed,
             cross_fade_duration=cross_fade_duration,
+            nfe_step=36,
             show_info=app.logger.info
         )
         

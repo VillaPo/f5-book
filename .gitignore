@@ -10,3 +10,4 @@ logs/
 checkpoints/
 static/audio_output/
 references.csv
+processed/

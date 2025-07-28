@@ -1,6 +1,6 @@
 import os
 import re
-from text.russian import normalize_all as normalize_russian
+from russian import normalize_all as normalize_russian
 from ruaccent import RUAccent
 from tqdm import tqdm
 
@@ -9,42 +9,15 @@ class TextProcessor:
         """
         Инициализирует TextProcessor с Accentizer.
         """
-        my_dict = {
-                    "какая": "как+ая",
-                    "должно": "должн+о",
-                    "тонущий": "т+онущий",
-                    "тонущая": "т+онущая",
-                    "воротами": "вор+отами",
-                    "небо": "н+ебо",
-                    "неба": "н+еба",
-                    "небу": "н+ебу",
-                    "небе": "н+ебе",
-                    "небом": "н+ебом",
-                    "лев": "л+ев",
-                    "пита": "п+ита",
-                    "питу": "п+иту",
-                    "питом": "п+итом",
-                    "раза" : "р+аза",
-                    "морган" : "м+орган",  
-                    "моргана" : "м+органа",
-                    "моргану" : "м+органу",
-                    "морганом" : "м+органом",
-                    "моргане" : "м+органе",
-                    "инфопочка" : "инфоп+очка",
-                    "инфопочки" : "инфоп+очки",
-                    "инфопочке" : "инфоп+очке",
-                    "инфопочкой" : "инфоп+очкой",
-                    "инфопочках" : "инфоп+очках",
-                    "инфопочку" : "инфоп+очку",
-                    "инфопочками" : "инфоп+очками",
-                    "широко": "широк+о",
-                    "компани": "к+омпани",
-                    "кампани": "к+ампани",
-                    "Швамбрания": "Швамбр+ания",
-                    "Швамбрании": "Швамбр+ании",
-                    "Швамбранию": "Швамбр+анию",
-                    "Швамбранией": "Швамбр+анией"
-        }
+        my_dict = {}
+        stresses_file_path = os.path.join(os.path.dirname(__file__), 'stresses.txt')
+        if os.path.exists(stresses_file_path):
+            with open(stresses_file_path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and '=' in line:
+                        key, value = line.split('=', 1)
+                        my_dict[key.strip()] = value.strip()
 
         model_size = "turbo3.1" # or "big_poetry" or "turbo3.1"
         work_dir='/home/alexpo/tts_ru/f5-book/checkpoints/ruaccent'
@@ -186,7 +159,7 @@ class TextProcessor:
         Returns:
             list[str]: Список обработанных сегментов текста с расставленными ударениями.
         """
-        normalized_line = normalize_russian(input_text, numbers=True, dates=True, currency=True)
+        normalized_line = normalize_russian(input_text, numbers=True, dates=True, currency=True, cyrrilize=True)
         return self.split_segments(normalized_line, max_length)
 
 
