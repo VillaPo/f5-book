@@ -73,11 +73,7 @@
                         <div id="collapseOptions" class="accordion-collapse collapse" data-bs-parent="#advancedOptions">
                             <div class="accordion-body">
                                 <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="output_name" class="form-label">Имя выходного файла (необязательно)</label>
-                                        <input type="text" class="form-control" id="output_name" name="output_name" placeholder="Оставьте пустым для авто-имени" value="{{ saved_form.output_name }}">
-                                    </div>
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-12 mb-3">
                                         <label for="bitrate" class="form-label">Битрейт MP3</label>
                                         <select class="form-select" id="bitrate" name="bitrate">
                                             <option value="128" {% if saved_form.bitrate == 128 %}selected{% endif %}>128 kbps</option>

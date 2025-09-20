@@ -1,6 +1,6 @@
 import os
 import re
-from russian import normalize_all as normalize_russian
+from text.russian import normalize_all as normalize_russian
 from ruaccent import RUAccent
 from tqdm import tqdm
 
@@ -131,8 +131,8 @@ class TextProcessor:
         print("Applying accentizer...")
         for segment in tqdm(split_segments, desc="Processing segments"):
             processed_segment = self.accentizer.process_all(segment)
-            #F5 TTS expects whitespace after the last punctuation char in a chunk
-            processed_segments.append(f"{processed_segment} ")
+            #F5 TTS expects a single whitespace at the end of each chunk
+            processed_segments.append(f"{processed_segment.strip()} ")
                 
         # --- DEBUG: ---
         debug_file_path = os.path.join(self.log_dir, "debug_processed_segments.txt")
@@ -163,7 +163,7 @@ class TextProcessor:
         return self.split_segments(normalized_line, max_length)
 
 
-    def process_file(self, input_file_path: str, max_length: int = 140) -> list[str]:
+    def process_file(self, input_file_path: str, max_length: int = 150) -> list[str]:
         """
         Обрабатывает текстовый файл: нормализует, разбивает на сегменты и расставляет ударения.
 

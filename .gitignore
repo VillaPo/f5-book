@@ -11,3 +11,4 @@ checkpoints/
 static/audio_output/
 references.csv
 processed/
+*:Zone.Identifier

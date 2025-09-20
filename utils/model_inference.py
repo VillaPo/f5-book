@@ -64,7 +64,7 @@ class TTSInference:
         nfe_step: int,
         speed: float,
         max_segment_len: int,
-        preprocessed_batches: list[str] = None
+        preprocessed_batches: str = None
     ):
         torch.manual_seed(seed)
         
@@ -72,7 +72,7 @@ class TTSInference:
         audio, sr = torchaudio.load(_processed_ref_audio)
 
         if preprocessed_batches:
-            gen_text_batches_list = preprocessed_batches
+            gen_text_batches_list = preprocessed_batches.split('\n')
         else:
             effective_max_len = int(max_segment_len * speed)
             gen_text_batches_list = self.text_processor.process_text(gen_text_input, effective_max_len)
@@ -109,7 +109,7 @@ class TTSInference:
         
         return (final_sample_rate, final_wave), processed_ref_text
 
-    def infer_from_preprocessed_text(
+    def infer_from_preprocessed_file(
         self,
         ref_audio_input_path: str,
         ref_text_input: str,
@@ -139,7 +139,7 @@ class TTSInference:
                 current_seed = np.random.randint(0, 2**31 - 1)
 
         with open(preprocessed_text_path, 'r', encoding='utf-8') as f:
-            preprocessed_batches = [line.strip() for line in f if line.strip()]
+            preprocessed_batches = f.read().strip()
 
         if not preprocessed_batches:
             show_info("Error: Preprocessed text file is empty or contains only whitespace.")
@@ -169,6 +169,56 @@ class TTSInference:
             import traceback
             traceback.print_exc()
             return None, ref_text_input, current_seed
+        
+    def infer_from_preprocessed_text(
+    self,
+    ref_audio_input_path: str,
+    ref_text_input: str,
+    preprocessed_text: str,
+    remove_silence: bool,
+    randomize_seed: bool,
+    seed_input: int,
+    speed: float = 1.0,
+    cross_fade_duration: float = 0.0,
+    nfe_step: int = 32,
+    show_info: callable = print
+):
+        if randomize_seed:
+            current_seed = np.random.randint(0, 2**31 - 1)
+        else:
+            current_seed = seed_input
+            if not (0 <= current_seed <= 2**31 - 1):
+                show_info(f"Warning: Provided seed {current_seed} is out of range [0, 2**31 - 1]. Using random seed instead.")
+                current_seed = np.random.randint(0, 2**31 - 1)
+        
+        if not preprocessed_text.strip():
+            show_info("Error: Preprocessed text is empty or contains only whitespace.")
+            return None, ref_text_input, current_seed
+
+        show_info(f"Using seed: {current_seed}. Preparing to generate audio from preprocessed text...")
+
+        try:
+            audio_data_tuple, processed_ref_text = self._perform_inference_core(
+                ref_audio_orig_path=ref_audio_input_path,
+                ref_text=ref_text_input,
+                gen_text_input="",  # Not used, but required by the function signature
+                remove_silence=remove_silence,
+                seed=current_seed,
+                cross_fade_duration=cross_fade_duration,
+                nfe_step=nfe_step,
+                speed=speed,
+                max_segment_len=0, # Not used, but required by the function signature
+                preprocessed_batches=preprocessed_text
+            )
+            return audio_data_tuple, processed_ref_text, current_seed
+        except ValueError as ve:
+            show_info(f"Error during core inference preparation: {ve}")
+            return None, ref_text_input, current_seed
+        except Exception as e:
+            show_info(f"Unexpected error during inference: {e}")
+            import traceback
+            traceback.print_exc()
+            return None, ref_text_input, current_seed
 
     def infer_from_text(
         self,
@@ -181,7 +231,7 @@ class TTSInference:
         speed: float = 1.0,
         cross_fade_duration: float = 0.0, # was 0.15
         nfe_step: int = 32,
-        max_segment_len: int = 155,
+        max_segment_len: int = 160,
         show_info: callable = print
     ):
         """

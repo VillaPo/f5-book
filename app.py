@@ -51,9 +51,8 @@ def index():
     """Отображает главную страницу, используя сохраненные в сессии данные."""
     # Получаем сохраненные данные формы из сессии или используем значения по умолчанию
     saved_form_data = {
-        'reference_name': session.get('reference_name', available_voices[3]['filename_base'] if available_voices else ''),
+        'reference_name': session.get('reference_name', available_voices[0]['filename_base'] if available_voices else ''),
         'text_to_synthesize': session.get('text_to_synthesize', ''),
-        'output_name': session.get('output_name', ''),
         'bitrate': session.get('bitrate', 128),
         'speed': session.get('speed', 1.0),
         'seed': session.get('seed', 42),
@@ -78,7 +77,9 @@ def synthesize():
     text_to_synthesize = request.form.get('text_to_synthesize', '').strip()
     file_input = request.files.get('file_input')
     reference_name = request.form.get('reference_name')
-    output_name = request.form.get('output_name', '').strip()
+    
+    # Имя выходного файла будет генерироваться автоматически
+    output_name = ''
 
     # --- Валидация входных данных ---
     if file_input and file_input.filename != '':
@@ -91,9 +92,8 @@ def synthesize():
         with open(filepath, 'r', encoding='utf-8') as f:
             text_to_synthesize = f.read().strip()
         session['text_to_synthesize'] = '' # Очищаем текстовое поле, так как использовали файл
-        if not output_name:
-            output_name = os.path.splitext(filename)[0]
-            session['output_name'] = output_name
+        # Использовать имя загруженного файла как основу для имени выходного файла.
+        output_name = os.path.splitext(filename)[0]
 
     if not text_to_synthesize:
         return jsonify({'success': False, 'message': 'Ошибка: текст для синтеза не предоставлен.'}), 400
